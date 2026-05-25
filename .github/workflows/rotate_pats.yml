@@ -1,0 +1,50 @@
+name: Rotate Snowflake PATs
+
+on:
+  schedule:
+    # Runs on the 1st of every month at 02:00 UTC
+    - cron: '0 2 1 * *'
+  workflow_dispatch:   # allow manual trigger
+
+jobs:
+  rotate-pats:
+    runs-on: ubuntu-latest
+    environment: production
+
+    env:
+      SNOWFLAKE_ACCOUNT:  ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER:     ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install snowsql
+        run: |
+          curl -O https://sfc-repo.snowflakecomputing.com/snowsql/bootstrap/1.3/linux_x86_64/snowsql-1.3.1-linux_x86_64.bash
+          bash snowsql-1.3.1-linux_x86_64.bash --nooptions
+          echo "$HOME/bin" >> $GITHUB_PATH
+
+      - name: Rotate PATs
+        run: |
+          snowsql \
+            --accountname  "$SNOWFLAKE_ACCOUNT" \
+            --username     "$SNOWFLAKE_USER"    \
+            --password     "$SNOWFLAKE_PASSWORD"\
+            --query "
+              ALTER USER IRC_SPARK_ENGINEER REMOVE PROGRAMMATIC ACCESS TOKEN IRC_ENGINEER_PAT;
+              ALTER USER IRC_SPARK_ENGINEER
+                ADD PROGRAMMATIC ACCESS TOKEN IRC_ENGINEER_PAT
+                  DAYS_TO_EXPIRY   = 30
+                  ROLE_RESTRICTION = 'IRC_DATA_ENGINEER'
+                  COMMENT          = 'Auto-rotated by GitHub Actions';
+              ALTER USER IRC_SPARK_ANALYST REMOVE PROGRAMMATIC ACCESS TOKEN IRC_ANALYST_PAT;
+              ALTER USER IRC_SPARK_ANALYST
+                ADD PROGRAMMATIC ACCESS TOKEN IRC_ANALYST_PAT
+                  DAYS_TO_EXPIRY   = 30
+                  ROLE_RESTRICTION = 'IRC_DATA_ANALYST'
+                  COMMENT          = 'Auto-rotated by GitHub Actions';
+            " 2>&1
+        # NOTE: After rotation, new token_secrets must be captured from the output
+        # and stored back into your secrets manager via its API (AWS, Vault, etc.)
+        # This step is intentionally left for your secrets manager integration.

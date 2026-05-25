@@ -1,0 +1,28 @@
+# Credentials — NEVER commit these
+.env
+*.p8
+*.pem
+rsa_key.*
+*token*secret*
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Spark / Java
+*.jar
+spark-warehouse/
+derby.log
+metastore_db/
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.iml
